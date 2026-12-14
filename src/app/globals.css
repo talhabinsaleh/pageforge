@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/* Warm paper + ink, like a printed notebook. One marker colour, one highlighter. */
+@theme inline {
+  --color-paper: #f4efe4;
+  --color-paper-2: #ebe4d4;
+  --color-card: #fbf8f1;
+  --color-ink: #1c1a16;
+  --color-ink-2: #2b2822;
+  --color-line: #d9d0bd;
+  --color-muted: #6b6457;
+  --color-marker: #d9482b;
+  --color-hi: #ffe28a;
+  --color-brand: #c2387a;
+  --font-sans: var(--font-body);
+  --font-display: var(--font-serif), Georgia, serif;
+  --font-hand: var(--font-script), cursive;
+  --font-mono: var(--font-code), ui-monospace, monospace;
+}
+
+html {
+  background: var(--color-paper);
+}
+
+body {
+  color: var(--color-ink);
+  background: var(--color-paper);
+  /* faint paper grain, drawn with two gradients (no image) */
+  background-image:
+    radial-gradient(rgba(28, 26, 22, 0.035) 1px, transparent 1px),
+    radial-gradient(rgba(28, 26, 22, 0.025) 1px, transparent 1px);
+  background-size: 7px 7px, 11px 11px;
+  background-position: 0 0, 3px 5px;
+}
+
+::selection {
+  background: var(--color-hi);
+}
+
+/* highlighter stroke behind a word, slightly uneven */
+.hi {
+  background: linear-gradient(100deg, transparent 2%, var(--color-hi) 4%, var(--color-hi) 94%, transparent 97%);
+  background-size: 100% 0.55em;
+  background-repeat: no-repeat;
+  background-position: 0 88%;
+  padding: 0 0.08em;
+}
+
+/* hand-drawn underline */
+.scribble {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'%3E%3Cpath d='M2 8 C 40 3, 80 11, 120 6 S 180 4, 198 7' fill='none' stroke='%23d9482b' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 0.35em;
+  background-position: 0 100%;
+  padding-bottom: 0.12em;
+}
+
+/* a photo or video taped onto the page */
+.taped {
+  position: relative;
+}
+.taped::before,
+.taped::after {
+  content: "";
+  position: absolute;
+  width: 88px;
+  height: 26px;
+  background: rgba(240, 226, 180, 0.75);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  z-index: 2;
+}
+.taped::before {
+  top: -12px;
+  left: 18px;
+  transform: rotate(-6deg);
+}
+.taped::after {
+  top: -10px;
+  right: 22px;
+  transform: rotate(5deg);
+}
+
+.rule {
+  border-color: var(--color-line);
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fade-up {
+  animation: fade-up 0.6s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-up {
+    animation: none;
+  }
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.8s linear infinite; }
+
+/* article preview */
+.article { font-size: 17px; line-height: 1.7; color: var(--color-ink-2); }
+.article h2 { font-family: var(--font-display); font-size: 1.6em; line-height: 1.25; color: var(--color-ink); margin: 1.4em 0 0.5em; }
+.article h3 { font-weight: 700; font-size: 1.15em; color: var(--color-ink); margin: 1.2em 0 0.4em; }
+.article p, .article ul, .article ol { margin: 0 0 1em; }
+.article ul { list-style: disc; padding-left: 1.3em; }
+.article ol { list-style: decimal; padding-left: 1.3em; }
+.article a { color: var(--color-brand); text-decoration: underline; }
+.article > :first-child { margin-top: 0; }

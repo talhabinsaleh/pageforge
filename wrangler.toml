@@ -1,0 +1,9 @@
+name = "pageforge"
+pages_build_output_dir = "out"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pageforge"
+database_id = "2b611a9a-613b-44ae-98ef-4410ce8487f5"
+migrations_dir = "migrations"
