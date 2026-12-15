@@ -19,7 +19,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const type = pr?.publish_as === "posts" ? "posts" : "pages";
   // related-links HTML is built in the browser from this project's own page titles and URLs; keep only plain links
-  const related = pr?.related && b.related ? String(b.related).slice(0, 5000).replace(/<(?!\/?(h2|ul|li|a)\b)[^>]*>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "") : "";
+  const related = pr?.related && b.related ? String(b.related).slice(0, 5000).replace(/<(?!\/?(h2|ul|li|a)\b)[^>]*>/gi, "").replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "").replace(/href\s*=\s*(["']?)\s*(javascript|data|vbscript):[^"'\s>]*\1/gi, 'href="#"') : "";
   const body = JSON.stringify({ title: p.title, content: p.content + related, excerpt: p.meta || "", slug: p.row_key, status: b.status === "draft" ? "draft" : "publish" });
   const now = new Date().toISOString();
   try {
