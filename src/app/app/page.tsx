@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
@@ -210,7 +210,7 @@ function ProjectView({ id, demo, settings, onBack, onSettings }: { id: string; d
   const [progress, setProgress] = useState<{ done: number; total: number; label: string } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [edit, setEdit] = useState<Page | null>(null);
-  const [stop, setStop] = useState(false);
+  const stopRef = useRef(false);
 
   const load = useCallback(async () => {
     const j = await api<{ project: Project; pages: Page[] }>(`/api/projects?id=${id}`);
@@ -267,7 +267,7 @@ function ProjectView({ id, demo, settings, onBack, onSettings }: { id: string; d
     const todo = table.rows.map((r, i) => ({ r, key: keys[i] })).filter((x) => !onlyMissing || !byKey.get(x.key)?.content);
     if (!todo.length) return setMsg({ ok: true, text: "Every row already has a page." });
     setMsg(null);
-    setStop(false);
+    stopRef.current = false;
     let stopped = false;
     const batch: { row_key: string; title: string; meta: string; content: string }[] = [];
     const flush = async () => {
@@ -282,7 +282,7 @@ function ProjectView({ id, demo, settings, onBack, onSettings }: { id: string; d
       } else await api("/api/projects", { action: "pages", id: p!.id, items });
     };
     for (let i = 0; i < todo.length; i++) {
-      if (stopped) break;
+      if (stopped || stopRef.current) { stopped = true; break; }
       setProgress({ done: i, total: todo.length, label: p!.mode === "ai" ? "Writing pages with Gemini…" : "Building pages…" });
       const { r, key } = todo[i];
       try {
@@ -300,13 +300,13 @@ function ProjectView({ id, demo, settings, onBack, onSettings }: { id: string; d
         setMsg({ ok: false, text: `Stopped at row ${i + 1}: ${(e as Error).message}` });
         stopped = true;
       }
-      setStop((s) => { if (s) stopped = true; return s; });
       if (p!.mode === "ai" && !demo) await sleep(2500); // stays inside Gemini's free-tier rate limit
     }
     await flush();
     setProgress(null);
     if (!demo) await load();
     if (!stopped) setMsg({ ok: true, text: `${todo.length} pages ready. Read a few, then approve.` });
+    else if (stopRef.current) setMsg({ ok: true, text: "Stopped. Press Write missing pages to continue where you left off." });
   }
 
   async function approveAll() {
@@ -451,7 +451,7 @@ function ProjectView({ id, demo, settings, onBack, onSettings }: { id: string; d
 
           {progress ? (
             <div className="mt-6 border-2 border-ink bg-card p-4">
-              <div className="flex items-center justify-between text-[15px]"><span>{progress.label} {progress.done} of {progress.total}</span><button onClick={() => setStop(true)} className="text-sm underline">Stop</button></div>
+              <div className="flex items-center justify-between text-[15px]"><span>{progress.label} {progress.done} of {progress.total}</span><button onClick={() => { stopRef.current = true; }} className="text-sm underline">Stop</button></div>
               <div className="mt-2 h-2 bg-paper-2"><div className="h-2 bg-brand transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} /></div>
             </div>
           ) : (
