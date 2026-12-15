@@ -211,15 +211,55 @@ export const slugify = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 
 /** Keeps article markup only: drops scripts, styles, iframes, event handlers and javascript: links. */
+const KEEP = new Set("p br hr h2 h3 h4 h5 h6 ul ol li a strong b em i u s blockquote q cite code pre kbd table caption thead tbody tfoot tr th td img figure figcaption span div section article header footer aside sup sub small mark abbr dl dt dd details summary time address".split(" "));
+const DROP_WITH_CONTENT = new Set("script style iframe frame frameset object embed applet form textarea select noscript template svg math title head".split(" "));
+const ATTRS: Record<string, Set<string>> = { "*": new Set(["class", "id", "title", "style", "dir", "lang"]), a: new Set(["href", "target", "rel", "name"]), img: new Set(["src", "alt", "width", "height", "loading"]), td: new Set(["colspan", "rowspan"]), th: new Set(["colspan", "rowspan", "scope"]), ol: new Set(["start", "type"]), details: new Set(["open"]), time: new Set(["datetime"]) };
+const decode = (s: string) =>
+  s.replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&colon;/gi, ":").replace(/&tab;/gi, "\t").replace(/&newline;/gi, "\n").replace(/&amp;/gi, "&");
+/** Only http(s), mailto, tel and relative links survive (after decoding entities and removing hidden characters). */
+export function safeUrl(v: string, img = false): string | null {
+  const plain = decode(v).replace(/[\u0000- \u007f-\u009f]/g, "").toLowerCase();
+  const scheme = plain.match(/^([a-z][a-z0-9+.-]*):/)?.[1];
+  if (!scheme) return v.trim();
+  if (scheme === "http" || scheme === "https" || (!img && (scheme === "mailto" || scheme === "tel"))) return v.trim();
+  return null;
+}
+const esc = (s: string) => s.replace(/&(?!(#\d+|#x[0-9a-f]+|[a-z]+);)/gi, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** Allowlist HTML cleaner for AI drafts and templates: every kept tag is rebuilt, everything else becomes text or is removed. */
 export function sanitizeHtml(html: string): string {
-  return html
-    .replace(/<(script|style|iframe|object|embed|form)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<(script|style|iframe|object|embed|form|input|meta|link)[^>]*>/gi, "")
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"')
-    .replace(/<h1(\s[^>]*)?>/gi, "<h2>")
-    .replace(/<\/h1>/gi, "</h2>")
-    .trim();
+  let out = "";
+  let skip: string | null = null;
+  const tagRe = /<!--[\s\S]*?(?:-->|$)|<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(html))) {
+    if (!skip) out += html.slice(last, m.index).replace(/</g, "&lt;");
+    last = tagRe.lastIndex;
+    if (!m[2]) continue; // comment
+    const closing = m[1] === "/";
+    let name = m[2].toLowerCase();
+    if (skip) { if (closing && name === skip) skip = null; continue; }
+    if (DROP_WITH_CONTENT.has(name)) { if (!closing && !/\/\s*$/.test(m[3])) skip = name; continue; }
+    if (name === "h1") name = "h2";
+    if (!KEEP.has(name)) continue;
+    if (closing) { out += `</${name}>`; continue; }
+    let attrs = "";
+    const attrRe = /([^\s"'=<>\/`]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g;
+    let a: RegExpExecArray | null;
+    while ((a = attrRe.exec(m[3]))) {
+      const key = a[1].toLowerCase();
+      if (!(ATTRS["*"].has(key) || ATTRS[name]?.has(key))) continue;
+      let val = a[2] === undefined ? "" : a[2].replace(/^["']|["']$/g, "");
+      if (key === "href" || key === "src") { const ok = safeUrl(val, key === "src"); if (ok === null) { if (key === "href") val = "#"; else continue; } }
+      if (key === "style" && /expression|javascript|behavior|url\s*\(|@import/i.test(decode(val))) continue;
+      attrs += a[2] === undefined ? ` ${key}` : ` ${key}="${esc(val)}"`;
+    }
+    out += `<${name}${attrs}>`;
+  }
+  if (!skip) out += html.slice(last).replace(/</g, "&lt;");
+  return out.trim();
 }
 
 export const wordCount = (html: string) => html.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
