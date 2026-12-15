@@ -312,6 +312,7 @@ function ProjectView({ id, demo, settings, onBack, onSettings }: { id: string; d
   async function approveAll() {
     if (demo) setPages((all) => all.map((x) => (x.status === "draft" || x.status === "error" ? { ...x, status: "approved" } : x)));
     else { await api("/api/projects", { action: "approve-all", id: p!.id }); await load(); }
+    setMsg({ ok: true, text: settings.wpConnected || demo ? "Approved. Publish them when you're ready." : "Approved. Connect WordPress in Settings to publish, or download the CSV." });
   }
 
   async function publishAll(status: "publish" | "draft") {
